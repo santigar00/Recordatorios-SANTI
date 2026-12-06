@@ -40,6 +40,10 @@ service cloud.firestore {
     match /users/{uid} {
       allow read, write: if request.auth != null && request.auth.uid == uid;
     }
+    match /feeds/{t} {
+      allow create: if request.auth != null && request.resource.data.uid == request.auth.uid;
+      allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
+    }
   }
 }
 ```
@@ -48,3 +52,16 @@ Estas reglas son lo que impide que una persona vea los recordatorios de otra.
 5. *Authentication → Settings → Authorized domains*: añade `TU-USUARIO.github.io`.
 
 En el registro se puede usar un nombre de usuario (por ejemplo `ana`) o un correo. Con correo real se puede recuperar la contraseña.
+
+## Sincronizar en otro dispositivo
+Con Firebase configurado, entra con el mismo usuario y contraseña en el otro dispositivo: los recordatorios se descargan solos y los cambios se reflejan en ambos. Si dos dispositivos editan a la vez sin conexión, prevalece el último cambio guardado.
+
+## Calendario del iPhone (opcional)
+iOS no deja que una web escriba en el Calendario, pero sí puede **suscribirse a un calendario publicado**. La función de `functions/` lo publica para cada persona con una dirección privada.
+**Requisito:** Firebase exige el plan *Blaze* (de pago por uso, con cuota gratuita amplia y tarjeta) para desplegar funciones.
+1. Instala Node 20 y ejecuta `npm i -g firebase-tools` y `firebase login`.
+2. Dentro de esta carpeta: `cp js/logic.js functions/logic.js` (si has cambiado `logic.js`) y `cd functions && npm install && cd ..`.
+3. `firebase deploy --only functions --project TU-PROYECTO`
+4. En `js/firebase-config.js` pon `window.CAL_FEED = true;`, sube los cambios a GitHub y actualiza las reglas de Firestore (ver arriba).
+5. En la app: *Ajustes → Conectar con el Calendario del iPhone* y acepta «Suscribirse».
+Notas: el iPhone actualiza las agendas suscritas cada cierto tiempo (*Ajustes → Calendario → Cuentas → Obtener datos*). Los avisos de cada recordatorio viajan en el propio calendario; haz una prueba con uno cercano para confirmar que suena.

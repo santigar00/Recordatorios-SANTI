@@ -3,6 +3,9 @@
    Esta configuración NO es secreta: la seguridad la dan las reglas de Firestore. */
 window.FIREBASE_CONFIG = null;
 
+/* Ponlo en true cuando hayas desplegado la función del calendario (README, apartado «Calendario del iPhone»). */
+window.CAL_FEED = false;
+
 /* Ejemplo:
 window.FIREBASE_CONFIG = {
   apiKey: "AIza...",

@@ -4,7 +4,7 @@ const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const DEF=()=>({items:[],set:{accent:'#007aff',theme:'auto',sound:true,adv:0,cal:false},updated:0});
 let KEY='',S=DEF();
-const save=quiet=>{if(!quiet)S.updated=Date.now();if(KEY){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}if(!quiet&&window.Auth)Auth.push(S)};
+const save=quiet=>{if(!quiet){S.updated=Date.now();try{S.set.tz=Intl.DateTimeFormat().resolvedOptions().timeZone}catch(e){}}if(KEY){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}if(!quiet&&window.Auth)Auth.push(S)};
 function load(id){KEY='recuerdame.v3.'+id;S=DEF();try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j){S.items=j.items||[];Object.assign(S.set,j.set);S.updated=j.updated||0}}catch(e){}}
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 let view='hoy',cal=new Date(),selDay=L.key(new Date()),q='',tagF='',showDone=false,alertQ=[],cur=null,fd=null;
@@ -109,6 +109,10 @@ function vSet(){
     <div class="fr"><span>Aviso por defecto</span><select id="sAdv">${advOpts(S.set.adv)}</select></div>
     <div class="fr"><span>Ofrecer añadir al Calendario al guardar</span><input type="checkbox" class="sw" id="sCal" ${S.set.cal?'checked':''}></div>
     <button class="fr lnk" data-act="notif">Activar notificaciones</button></div>
+  ${Auth.mode()==='cloud'?`<h2>Calendario del iPhone</h2><div class="group">
+    <button class="fr lnk" data-act="feed">${S.set.feed?'Volver a abrir la suscripción':'Conectar con el Calendario del iPhone'}</button>
+    ${S.set.feed?'<button class="fr lnk red" data-act="unfeed">Desconectar</button>':''}</div>
+  <p class="foot">Tus recordatorios aparecen en una agenda «Recuérdame» dentro de la app Calendario, con su repetición y su aviso. iOS la actualiza cada cierto tiempo, no al instante.</p>`:''}
   <h2>Datos</h2><div class="group">
     <button class="fr lnk" data-act="ics">Exportar al Calendario (.ics)</button>
     <button class="fr lnk" data-act="exp">Copia de seguridad (.json)</button>
@@ -203,6 +207,12 @@ document.addEventListener('click',e=>{
     case 'exp':download(JSON.stringify(S),'recuerdame-copia.json','application/json');break;
     case 'imp':$('#file').click();break;
     case 'wipe':if(confirm('¿Borrar todos los recordatorios?')){S.items=[];save();render()}break;
+    case 'feed':{
+      if(!window.CAL_FEED){toast('Falta activar el servidor del calendario (ver README)');break}
+      if(!S.set.feed){const a=new Uint8Array(24);crypto.getRandomValues(a);S.set.feed=[...a].map(x=>(x%36).toString(36)).join('')}
+      const tk=S.set.feed;
+      Auth.feed(tk).then(()=>{save();render();location.href=Auth.feedUrl(tk).replace(/^https/,'webcal')}).catch(()=>{S.set.feed='';toast('No se pudo conectar')});break}
+    case 'unfeed':Auth.unfeed(S.set.feed).then(()=>{S.set.feed='';save();render();toast('Desconectado. Quita la agenda en Ajustes › Calendario › Cuentas')}).catch(()=>toast('No se pudo desconectar'));break;
     case 'logout':Auth.logout();break;
     case 'close':closeSheet();break;
     case 'save':saveForm();break;

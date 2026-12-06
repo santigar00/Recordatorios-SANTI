@@ -108,17 +108,23 @@ function parse(src,now=new Date()){
 }
 
 /* Exportar a .ics (con repetición y alarma) */
-const icsD=ms=>{const d=new Date(ms);return `${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}T${pad(d.getHours())}${pad(d.getMinutes())}00`};
+const icsP=(ms,tz)=>{
+  if(!tz){const d=new Date(ms);return `${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}T${pad(d.getHours())}${pad(d.getMinutes())}00`}
+  const p={};new Intl.DateTimeFormat('en-US',{timeZone:tz,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}).formatToParts(new Date(ms)).forEach(x=>p[x.type]=x.value);
+  return `${p.year}${p.month}${p.day}T${p.hour}${p.minute}00`;
+};
+const stamp=()=>new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d+/,'');
+const dt=(k,ms,tz)=>tz?`${k};TZID=${tz}:${icsP(ms,tz)}`:`${k}:${icsP(ms)}`;
 const esc=s=>String(s||'').replace(/[\\;,]/g,c=>'\\'+c).replace(/\n/g,'\\n');
-function ics(list){
+function ics(list,tz){
   const out=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Recuerdame//ES','CALSCALE:GREGORIAN'];
   list.forEach(r=>{
-    const U=r.end?';UNTIL='+r.end.replace(/-/g,'')+'T235959':'';
+    const U=r.end?';UNTIL='+r.end.replace(/-/g,'')+'T235959'+(tz?'Z':''):'';
     let rr='';
     if(r.rep==='interval')rr=`RRULE:FREQ=${{minutes:'MINUTELY',hours:'HOURLY',days:'DAILY',weeks:'WEEKLY',months:'MONTHLY',years:'YEARLY'}[r.unit]};INTERVAL=${r.n||1}${U}`;
     else if(r.rep==='weekdays'&&r.days.length)rr=`RRULE:FREQ=WEEKLY;BYDAY=${r.days.map(i=>['SU','MO','TU','WE','TH','FR','SA'][i]).join(',')}${U}`;
     const desc=[r.notes,...(r.sub||[]).map(s=>(s.d?'☑ ':'☐ ')+s.t)].filter(Boolean).join('\n');
-    out.push('BEGIN:VEVENT','UID:'+r.id+'@recuerdame','DTSTAMP:'+icsD(Date.now()),'DTSTART:'+icsD(r.due),'DTEND:'+icsD(r.due+9e5),
+    out.push('BEGIN:VEVENT','UID:'+r.id+'@recuerdame','DTSTAMP:'+stamp(),dt('DTSTART',r.due,tz),dt('DTEND',r.due+9e5,tz),
       'SUMMARY:'+esc(r.title),'DESCRIPTION:'+esc(desc),rr,'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+esc(r.title),'TRIGGER:-PT'+(r.adv||0)+'M','END:VALARM','END:VEVENT');
   });
   out.push('END:VCALENDAR');
@@ -126,3 +132,4 @@ function ics(list){
 }
 return {key,local,next,occ,repText,parse,ics,UL};
 })();
+if(typeof module!=='undefined')module.exports=L;

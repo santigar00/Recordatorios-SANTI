@@ -91,5 +91,7 @@ function logout(){
   else{localStorage.removeItem('recuerdame.session');leave()}
 }
 init();
-return {push,logout,name:()=>name,mode:()=>cloud?'cloud':'local'};
+const feedUrl=t=>`https://europe-west1-${cfg.projectId}.cloudfunctions.net/cal/${t}.ics`;
+return {push,logout,name:()=>name,mode:()=>cloud?'cloud':'local',
+  feed:t=>db.collection('feeds').doc(t).set({uid}),unfeed:t=>db.collection('feeds').doc(t).delete(),feedUrl};
 })();
