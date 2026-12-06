@@ -124,3 +124,16 @@ textarea{width:100%;border:0;background:none;padding:2px 16px 12px;outline:0;res
 @keyframes up{from{transform:translateY(100%)}}
 @keyframes pop{from{opacity:0;transform:translateY(-50%) scale(.9)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* Acceso */
+#authv{position:fixed;inset:0;z-index:100;background:var(--bg);display:none;overflow:auto}
+#authv.open{display:block}
+.auth{max-width:360px;margin:0 auto;padding:calc(10vh + env(safe-area-inset-top)) 24px 40px;text-align:center}
+.auth .ico{font-size:56px}
+.auth h1{margin:4px 0}
+.auth form{margin:22px 0 8px}
+.auth input{width:100%;padding:14px 16px;border:0;background:var(--card);border-radius:12px;margin-bottom:10px;outline:0;font-size:17px}
+.auth .msg{color:var(--red);font-size:14px;min-height:20px;margin:6px 0}
+.auth .lnk{display:block;margin:8px auto;color:var(--accent)}
+.auth small{display:block;color:var(--mu);margin-top:22px;line-height:1.4}
+.mu{color:var(--mu);font-style:normal;font-size:14px}

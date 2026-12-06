@@ -2,10 +2,10 @@
 'use strict';
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const KEY='recuerdame.v2';
-let S={items:[],set:{accent:'#007aff',theme:'auto',sound:true,adv:0}};
-try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j){S.items=j.items||[];Object.assign(S.set,j.set)}}catch(e){}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const DEF=()=>({items:[],set:{accent:'#007aff',theme:'auto',sound:true,adv:0,cal:false},updated:0});
+let KEY='',S=DEF();
+const save=quiet=>{if(!quiet)S.updated=Date.now();if(KEY){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}if(!quiet&&window.Auth)Auth.push(S)};
+function load(id){KEY='recuerdame.v3.'+id;S=DEF();try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j){S.items=j.items||[];Object.assign(S.set,j.set);S.updated=j.updated||0}}catch(e){}}
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 let view='hoy',cal=new Date(),selDay=L.key(new Date()),q='',tagF='',showDone=false,alertQ=[],cur=null,fd=null;
 
@@ -99,12 +99,15 @@ function vTodos(){
 function vSet(){
   const A=['#007aff','#5856d6','#af52de','#ff2d55','#ff9500','#34c759','#00c7be','#8e8e93'];
   return `<h1>Ajustes</h1>
+  <h2>Cuenta</h2><div class="group"><div class="fr"><span>${esc(Auth.name())}</span><em class="mu">${Auth.mode()==='cloud'?'☁️ Sincronizado':'📱 Solo este dispositivo'}</em></div>
+    <button class="fr lnk red" data-act="logout">Cerrar sesión</button></div>
   <h2>Apariencia</h2><div class="group pad">
     <div class="seg">${[['auto','Auto'],['light','Claro'],['dark','Oscuro']].map(([v,n])=>`<button data-act="theme" data-v="${v}" class="${S.set.theme===v?'on':''}">${n}</button>`).join('')}</div>
     <div class="dots">${A.map(c=>`<button class="dot ${c===S.set.accent?'on':''}" data-act="acc" data-c="${c}" style="background:${c}" aria-label="Color ${c}"></button>`).join('')}<label class="dot pick" aria-label="Color personalizado"><input type="color" id="accIn" value="${S.set.accent}"></label></div></div>
   <h2>Avisos</h2><div class="group">
     <div class="fr"><span>Sonido y vibración</span><input type="checkbox" class="sw" id="sSound" ${S.set.sound?'checked':''}></div>
     <div class="fr"><span>Aviso por defecto</span><select id="sAdv">${advOpts(S.set.adv)}</select></div>
+    <div class="fr"><span>Ofrecer añadir al Calendario al guardar</span><input type="checkbox" class="sw" id="sCal" ${S.set.cal?'checked':''}></div>
     <button class="fr lnk" data-act="notif">Activar notificaciones</button></div>
   <h2>Datos</h2><div class="group">
     <button class="fr lnk" data-act="ics">Exportar al Calendario (.ics)</button>
@@ -154,7 +157,7 @@ function saveForm(){
     sub:$$('#fS .sbr').map(r=>({t:r.querySelector('input').value.trim(),d:r.querySelector('.ring').classList.contains('on')})).filter(s=>s.t),
     done:false,fired:null,snooze:null});
   if(!S.items.includes(fd))S.items.push(fd);
-  save();closeSheet();render();toast('Guardado');
+  save();closeSheet();render();toast('Guardado');if(S.set.cal)download(L.ics([fd]),'recordatorio.ics','text/calendar');
 }
 
 /* ---------- Avisos ---------- */
@@ -200,6 +203,7 @@ document.addEventListener('click',e=>{
     case 'exp':download(JSON.stringify(S),'recuerdame-copia.json','application/json');break;
     case 'imp':$('#file').click();break;
     case 'wipe':if(confirm('¿Borrar todos los recordatorios?')){S.items=[];save();render()}break;
+    case 'logout':Auth.logout();break;
     case 'close':closeSheet();break;
     case 'save':saveForm();break;
     case 'delete':if(confirm('¿Eliminar este recordatorio?')){S.items=S.items.filter(x=>x!==fd);save();closeSheet();render()}break;
@@ -222,6 +226,7 @@ document.addEventListener('change',e=>{
   if(t.id==='fR')vis();
   else if(t.id==='sSound'){S.set.sound=t.checked;save()}
   else if(t.id==='sAdv'){S.set.adv=+t.value;save()}
+  else if(t.id==='sCal'){S.set.cal=t.checked;save()}
   else if(t.id==='file'&&t.files[0]){
     t.files[0].text().then(x=>{try{const j=JSON.parse(x),l=Array.isArray(j)?j:j.items;if(!Array.isArray(l))throw 0;
       S.items=l.map(i=>mk(i));if(j.set)Object.assign(S.set,j.set);save();theme();render();toast('Copia restaurada')}catch(_){toast('Archivo no válido')}});t.value='';
@@ -231,11 +236,17 @@ document.addEventListener('submit',e=>{
   if(e.target.id!=='qf')return;e.preventDefault();
   const v=$('#nl').value.trim();if(!v)return;
   const p=L.parse(v);if(!p.title){toast('Escribe qué quieres recordar');return}
-  S.items.push(mk({title:p.title,due:p.due,rep:p.rep,n:p.n,unit:p.unit,days:p.days}));
-  save();render();toast('Añadido para '+fmtD(p.due).toLowerCase());
+  const it=mk({title:p.title,due:p.due,rep:p.rep,n:p.n,unit:p.unit,days:p.days});S.items.push(it);
+  save();render();if(S.set.cal)download(L.ics([it]),'recordatorio.ics','text/calendar');toast('Añadido para '+fmtD(p.due).toLowerCase());
 });
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){check();if(!$('#sheet').classList.contains('open')&&!(document.activeElement&&/INPUT|TEXTAREA/.test(document.activeElement.tagName)))render()}});
 
-theme();render();check();setInterval(check,15000);
+window.App={
+  start(id){load(id);view='hoy';alertQ=[];cur=null;theme();render();check();if(!App.t)App.t=setInterval(check,15000)},
+  remote(d){if(d&&d.updated>S.updated){S.items=d.items||[];Object.assign(S.set,d.set);S.updated=d.updated;save(true);theme();render()}},
+  stop(){S=DEF();KEY='';alertQ=[];cur=null;$('#sheet').classList.remove('open');$('#alert').classList.remove('open');theme();render()},
+  get state(){return S}
+};
+theme();
 if('serviceWorker' in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();

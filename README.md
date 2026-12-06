@@ -25,3 +25,26 @@ App de recordatorios totalmente personalizable (PWA) para instalar en iPhone.
 
 ## Avisos con la app cerrada
 iOS no permite avisos programados desde una web sin servidor push. Usa **Añadir al Calendario** en cada recordatorio (o *Ajustes → Exportar al Calendario*): se crea con su repetición y alarma.
+
+## Cuentas (usuario y contraseña)
+Sin configurar nada, la app usa **cuentas locales** (cada persona crea su usuario en el dispositivo).
+Para tener **cuentas en la nube** (cada persona entra desde su móvil y sus recordatorios se sincronizan, con copia local), configura Firebase (gratis):
+
+1. Entra en https://console.firebase.google.com y crea un proyecto.
+2. *Build → Authentication → Get started* y activa **Correo electrónico/contraseña**.
+3. *Build → Firestore Database → Create database* (modo producción) y, en la pestaña *Reglas*, pega esto y publica:
+```
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    match /users/{uid} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+  }
+}
+```
+Estas reglas son lo que impide que una persona vea los recordatorios de otra.
+4. *Project settings → Your apps → Web (</>)*: copia la configuración y pégala en `js/firebase-config.js`.
+5. *Authentication → Settings → Authorized domains*: añade `TU-USUARIO.github.io`.
+
+En el registro se puede usar un nombre de usuario (por ejemplo `ana`) o un correo. Con correo real se puede recuperar la contraseña.
